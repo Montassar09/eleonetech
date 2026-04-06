@@ -1,0 +1,464 @@
+// ============================================================
+// MONITORING CONTROLLER
+// Water, Electricity, Photovoltaic, and Interventions monitoring
+// ============================================================
+const db = require('../config/db');
+
+// ── Helper : enregistrer dans audit_log ──────────────────
+const logAction = async (idUser, action, tableCible = null, ip = null) => {
+  try {
+    await db.query(
+      'INSERT INTO audit_log (id_user, action, table_cible, ip_address) VALUES (?, ?, ?, ?)',
+      [idUser, action, tableCible, ip]
+    );
+  } catch (err) {
+    console.error('Erreur audit_log:', err.message);
+  }
+};
+
+// ── Water Consumption ─────────────────────────────────────
+const getWaterConsumption = async (req, res) => {
+  try {
+    const data = await db.query(`
+      SELECT 
+        id, 
+        date_releve, 
+        compteur,
+        consommation_jour,
+        cout_total,
+        CASE 
+          WHEN LAG(compteur, 1, compteur) OVER (ORDER BY date_releve) = compteur THEN 0
+          ELSE compteur - LAG(compteur, 1, compteur) OVER (ORDER BY date_releve)
+        END as consommation_journaliere
+      FROM consommation_eau 
+      ORDER BY date_releve DESC
+    `);
+    res.json(data.rows);
+  } catch (err) {
+    console.error('Erreur getWaterConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const getWaterConsumptionStats = async (req, res) => {
+  try {
+    const stats = await db.query(`
+      SELECT 
+        COUNT(*) as total_readings,
+        MIN(date_releve) as first_reading,
+        MAX(date_releve) as last_reading,
+        COALESCE(MAX(compteur) - MIN(compteur), 0) as total_consumption
+      FROM consommation_eau
+    `);
+    const result = stats.rows[0];
+    // Convert string values to numbers
+    res.json({
+      total_readings: parseInt(result.total_readings),
+      first_reading: result.first_reading,
+      last_reading: result.last_reading,
+      total_consumption: parseFloat(result.total_consumption)
+    });
+  } catch (err) {
+    console.error('Erreur getWaterConsumptionStats:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+// ── Electricity Consumption ───────────────────────────────
+const getElectricityConsumption = async (req, res) => {
+  try {
+    const data = await db.query(`
+      SELECT id, date_releve, phase1, phase2, phase3,
+      consommation_jour, cout_total
+      FROM consommation_electricite 
+      ORDER BY date_releve DESC
+    `);
+    res.json(data.rows);
+  } catch (err) {
+    console.error('Erreur getElectricityConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const getElectricityConsumptionStats = async (req, res) => {
+  try {
+    const stats = await db.query(`
+      SELECT 
+        COUNT(*) as total_readings,
+        MIN(date_releve) as first_reading,
+        MAX(date_releve) as last_reading
+      FROM consommation_electricite
+    `);
+    
+    // Calculate average consumption separately
+    const consumptionData = await db.query(`
+      SELECT 
+        consommation_jour - LAG(consommation_jour, 1, consommation_jour) OVER (ORDER BY date_releve) as daily_consumption
+      FROM consommation_electricite
+      ORDER BY date_releve
+    `);
+    
+    const validConsumptions = consumptionData.rows.filter(row => row.daily_consumption !== null);
+    const avgConsumption = validConsumptions.length > 0 
+      ? validConsumptions.reduce((sum, row) => sum + parseFloat(row.daily_consumption), 0) / validConsumptions.length
+      : 0;
+    
+    const result = stats.rows[0];
+    res.json({
+      total_readings: parseInt(result.total_readings),
+      first_reading: result.first_reading,
+      last_reading: result.last_reading,
+      avg_consumption: avgConsumption
+    });
+  } catch (err) {
+    console.error('Erreur getElectricityConsumptionStats:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+// ── Photovoltaic Production ───────────────────────────────
+const getPhotovoltaicProduction = async (req, res) => {
+  try {
+    const data = await db.query(`
+      SELECT id, date, mois, puissance_installee_kwp, 
+      production_journaliere_kwh, production_cumulee_kwh, 
+      heures_equivalentes_h
+      FROM production_photovoltaique 
+      ORDER BY date DESC
+    `);
+    res.json(data.rows);
+  } catch (err) {
+    console.error('Erreur getPhotovoltaicProduction:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const getPhotovoltaicProductionStats = async (req, res) => {
+  try {
+    const stats = await db.query(`
+      SELECT 
+        COUNT(*) as total_records,
+        COUNT(production_journaliere_kwh) as records_with_data,
+        COUNT(CASE WHEN production_journaliere_kwh IS NULL OR production_journaliere_kwh = 0 THEN 1 END) as records_without_data,
+        AVG(puissance_installee_kwp) as installed_power
+      FROM production_photovoltaique
+    `);
+    const result = stats.rows[0];
+    res.json({
+      total_records: parseInt(result.total_records),
+      records_with_data: parseInt(result.records_with_data),
+      records_without_data: parseInt(result.records_without_data),
+      installed_power: parseFloat(result.installed_power).toFixed(1)
+    });
+  } catch (err) {
+    console.error('Erreur getPhotovoltaicProductionStats:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+// ── Interventions ─────────────────────────────────────────
+const getInterventions = async (req, res) => {
+  try {
+    const data = await db.query(`
+      SELECT id, date_intervention, type_intervention, description, 
+      technicien, statut, cout
+      FROM interventions 
+      ORDER BY date_intervention DESC
+    `);
+    res.json(data.rows);
+  } catch (err) {
+    console.error('Erreur getInterventions:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const getInterventionsStats = async (req, res) => {
+  try {
+    const stats = await db.query(`
+      SELECT 
+        COUNT(*) as total_interventions,
+        COUNT(DISTINCT type_intervention) as unique_pannes,
+        COALESCE(SUM(cout), 0) as total_quantity
+      FROM interventions
+    `);
+    const result = stats.rows[0];
+    res.json({
+      total_interventions: parseInt(result.total_interventions),
+      unique_pannes: parseInt(result.unique_pannes),
+      total_quantity: parseFloat(result.total_quantity)
+    });
+  } catch (err) {
+    console.error('Erreur getInterventionsStats:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+// ── CRUD Operations for Water Consumption ─────────────────────
+const addWaterConsumption = async (req, res) => {
+  try {
+    const { date_releve, compteur } = req.body;
+    
+    if (!date_releve || !compteur) {
+      return res.status(400).json({ message: 'Date et compteur sont requis.' });
+    }
+    
+    const result = await db.query(
+      'INSERT INTO consommation_eau (date_releve, compteur) VALUES ($1, $2) RETURNING *',
+      [date_releve, parseFloat(compteur)]
+    );
+    
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur addWaterConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const updateWaterConsumption = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { date_releve, compteur } = req.body;
+    
+    const result = await db.query(
+      'UPDATE consommation_eau SET date_releve = $1, compteur = $2 WHERE id = $3 RETURNING *',
+      [date_releve, parseFloat(compteur), id]
+    );
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur updateWaterConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const deleteWaterConsumption = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const result = await db.query('DELETE FROM consommation_eau WHERE id = $1 RETURNING *', [id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json({ message: 'Enregistrement supprimé avec succès.' });
+  } catch (err) {
+    console.error('Erreur deleteWaterConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+// ── CRUD Operations for Electricity Consumption ───────────────────
+const addElectricityConsumption = async (req, res) => {
+  try {
+    const { date_releve, phase1, phase2, phase3 } = req.body;
+    
+    if (!date_releve || phase1 === undefined || phase2 === undefined || phase3 === undefined) {
+      return res.status(400).json({ message: 'Date et toutes les phases sont requises.' });
+    }
+    
+    const result = await db.query(
+      'INSERT INTO consommation_electricite (date_releve, phase1, phase2, phase3) VALUES ($1, $2, $3, $4) RETURNING *',
+      [date_releve, parseFloat(phase1), parseFloat(phase2), parseFloat(phase3)]
+    );
+    
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur addElectricityConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const updateElectricityConsumption = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { date_releve, phase1, phase2, phase3 } = req.body;
+    
+    const result = await db.query(
+      'UPDATE consommation_electricite SET date_releve = $1, phase1 = $2, phase2 = $3, phase3 = $4 WHERE id = $5 RETURNING *',
+      [date_releve, parseFloat(phase1), parseFloat(phase2), parseFloat(phase3), id]
+    );
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur updateElectricityConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const deleteElectricityConsumption = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const result = await db.query('DELETE FROM consommation_electricite WHERE id = $1 RETURNING *', [id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json({ message: 'Enregistrement supprimé avec succès.' });
+  } catch (err) {
+    console.error('Erreur deleteElectricityConsumption:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+// ── CRUD Operations for Photovoltaic Production ────────────────────
+const addPhotovoltaicProduction = async (req, res) => {
+  try {
+    const { date, production_journaliere_kwh, puissance_installee_kwp } = req.body;
+    
+    if (!date || production_journaliere_kwh === undefined || puissance_installee_kwp === undefined) {
+      return res.status(400).json({ message: 'Date, production et puissance installée sont requises.' });
+    }
+    
+    // Extract month from date
+    const dateObj = new Date(date);
+    const mois = (dateObj.getMonth() + 1).toString();
+    
+    const result = await db.query(
+      'INSERT INTO production_photovoltaique (date, mois, production_journaliere_kwh, puissance_installee_kwp) VALUES ($1, $2, $3, $4) RETURNING *',
+      [date, mois, parseFloat(production_journaliere_kwh), parseFloat(puissance_installee_kwp)]
+    );
+    
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur addPhotovoltaicProduction:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const updatePhotovoltaicProduction = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { date, production_journaliere_kwh, puissance_installee_kwp } = req.body;
+    
+    const result = await db.query(
+      'UPDATE production_photovoltaique SET date = $1, production_journaliere_kwh = $2, puissance_installee_kwp = $3 WHERE id = $4 RETURNING *',
+      [date, parseFloat(production_journaliere_kwh), parseFloat(puissance_installee_kwp), id]
+    );
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur updatePhotovoltaicProduction:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const deletePhotovoltaicProduction = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const result = await db.query('DELETE FROM production_photovoltaique WHERE id = $1 RETURNING *', [id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json({ message: 'Enregistrement supprimé avec succès.' });
+  } catch (err) {
+    console.error('Erreur deletePhotovoltaicProduction:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+// ── CRUD Operations for Interventions ─────────────────────────────
+const addIntervention = async (req, res) => {
+  try {
+    const { date_intervention, type_intervention, description, technicien, statut, cout } = req.body;
+    
+    if (!date_intervention || !type_intervention || !technicien || !statut) {
+      return res.status(400).json({ message: 'Date, type, technicien et statut sont requis.' });
+    }
+    
+    const result = await db.query(
+      'INSERT INTO interventions (date_intervention, type_intervention, description, technicien, statut, cout) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+      [date_intervention, type_intervention, description, technicien, statut, parseFloat(cout || 0)]
+    );
+    
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur addIntervention:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const updateIntervention = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { date_intervention, type_intervention, description, technicien, statut, cout } = req.body;
+    
+    const result = await db.query(
+      'UPDATE interventions SET date_intervention = $1, type_intervention = $2, description = $3, technicien = $4, statut = $5, cout = $6 WHERE id = $7 RETURNING *',
+      [date_intervention, type_intervention, description, technicien, statut, parseFloat(cout || 0), id]
+    );
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Erreur updateIntervention:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+const deleteIntervention = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const result = await db.query('DELETE FROM interventions WHERE id = $1 RETURNING *', [id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'Enregistrement non trouvé.' });
+    }
+    
+    res.json({ message: 'Enregistrement supprimé avec succès.' });
+  } catch (err) {
+    console.error('Erreur deleteIntervention:', err);
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+};
+
+module.exports = {
+  // Water
+  getWaterConsumption,
+  getWaterConsumptionStats,
+  addWaterConsumption,
+  updateWaterConsumption,
+  deleteWaterConsumption,
+  
+  // Electricity
+  getElectricityConsumption,
+  getElectricityConsumptionStats,
+  addElectricityConsumption,
+  updateElectricityConsumption,
+  deleteElectricityConsumption,
+  
+  // Photovoltaic
+  getPhotovoltaicProduction,
+  getPhotovoltaicProductionStats,
+  addPhotovoltaicProduction,
+  updatePhotovoltaicProduction,
+  deletePhotovoltaicProduction,
+  
+  // Interventions
+  getInterventions,
+  getInterventionsStats,
+  addIntervention,
+  updateIntervention,
+  deleteIntervention
+};
