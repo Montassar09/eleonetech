@@ -3,7 +3,7 @@
 // Simple view for techniciens
 // ============================================================
 import React, { useState, useEffect } from 'react';
-import { equipementAPI } from '../../api';
+import { equipementsAPI } from '../../api';
 
 const MesEquipementsPage = () => {
   const [equipements, setEquipements] = useState([]);
@@ -15,7 +15,7 @@ const MesEquipementsPage = () => {
   const chargerEquipements = async () => {
     try {
       setLoading(true);
-      const response = await equipementAPI.getAll();
+      const response = await equipementsAPI.getAll();
       setEquipements(response.data);
       setErreur('');
     } catch (err) {

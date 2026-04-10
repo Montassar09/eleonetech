@@ -4,7 +4,7 @@
 // ============================================================
 import axios from 'axios';
 
-const api = axios.create({ baseURL: 'http://localhost:5000/api' });
+const api = axios.create({ baseURL: '/api' });
 
 // Ajouter le token JWT automatiquement dans chaque requete
 api.interceptors.request.use((config) => {
@@ -29,29 +29,27 @@ api.interceptors.response.use(
 export const authAPI = {
   login:        (data)          => api.post('/auth/login', data),
   logout:       ()              => api.post('/auth/logout'),
-  getProfil:    ()              => api.get('/auth/profil'),
   resetDemande: (email)         => api.post('/auth/reset-demande', { email }),
   resetConfirm: (token, mdp)    => api.post(`/auth/reset/${token}`, { nouveau_mot_de_passe: mdp }),
 };
 
 // Users endpoints
 export const usersAPI = {
-  getAll:            ()         => api.get('/users'),
-  getById:           (id)       => api.get(`/users/${id}`),
-  creer:             (data)     => api.post('/users', data),
-  modifier:          (id, data) => api.put(`/users/${id}`, data),
-  desactiver:        (id)       => api.patch(`/users/${id}/desactiver`),
-  getAudit:          ()         => api.get('/users/audit'),
-  forcerDeconnexion: (id)       => api.post(`/users/${id}/forcer-deconnexion`),
+  getAll:       ()              => api.get('/users'),
+  getById:      (id)            => api.get(`/users/${id}`),
+  create:       (data)          => api.post('/users', data),
+  update:       (id, data)      => api.put(`/users/${id}`, data),
+  delete:       (id)            => api.delete(`/users/${id}`),
+  getAudit:     ()              => api.get('/users/audit'),
 };
 
 // Equipements endpoints
-export const equipementAPI = {
+export const equipementsAPI = {
   getAll:       ()              => api.get('/equipements'),
   getById:      (id)            => api.get(`/equipements/${id}`),
-  creer:        (data)          => api.post('/equipements', data),
-  modifier:     (id, data)      => api.put(`/equipements/${id}`, data),
-  supprimer:    (id)            => api.delete(`/equipements/${id}`),
+  create:       (data)          => api.post('/equipements', data),
+  update:       (id, data)      => api.put(`/equipements/${id}`, data),
+  delete:       (id)            => api.delete(`/equipements/${id}`),
 };
 
 // Monitoring endpoints
@@ -83,6 +81,12 @@ export const monitoringAPI = {
   addIntervention:           (data)          => api.post('/monitoring/interventions', data),
   updateIntervention:        (id, data)      => api.put(`/monitoring/interventions/${id}`, data),
   deleteIntervention:        (id)            => api.delete(`/monitoring/interventions/${id}`),
+
+  // Seuils et alertes
+  getSeuils:               ()              => api.get('/seuils'),
+  updateSeuils:            (data)          => api.put('/seuils', data),
+  checkAlertes:            ()              => api.get('/seuils/alertes'),
+  sendAlertEmail:          (alertData)     => api.post('/seuils/alert-email', alertData),
 };
 
 export default api;

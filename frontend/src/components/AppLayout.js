@@ -23,6 +23,7 @@ const MENUS = {
     { path: '/technicien/dashboard',      label: 'Mon tableau de bord', icon: '📊' },
     { path: '/technicien/equipements',    label: 'Mes equipements',      icon: '⚙️'  },
     { path: '/technicien/monitoring',     label: 'Monitoring',           icon: '📊'  },
+    { path: '/technicien/seuils',         label: 'Seuils et Alertes', icon: '⚠️' },
     { path: '/technicien/interventions',  label: 'Mes interventions',   icon: '🔧' },
     { path: '/technicien/verifications',  label: 'Verifications',       icon: '✅' },
     { path: '/technicien/energie',        label: 'Releves energie',     icon: '⚡' },

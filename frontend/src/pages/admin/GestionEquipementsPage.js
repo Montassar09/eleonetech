@@ -3,7 +3,7 @@
 // Full CRUD operations for administrators
 // ============================================================
 import React, { useState, useEffect } from 'react';
-import { equipementAPI } from '../../api';
+import { equipementsAPI } from '../../api';
 
 const GestionEquipementsPage = () => {
   const [equipements, setEquipements] = useState([]);
@@ -17,7 +17,7 @@ const GestionEquipementsPage = () => {
   const chargerEquipements = async () => {
     try {
       setLoading(true);
-      const response = await equipementAPI.getAll();
+      const response = await equipementsAPI.getAll();
       setEquipements(response.data);
       setErreur('');
     } catch (err) {
@@ -40,10 +40,10 @@ const GestionEquipementsPage = () => {
     try {
       if (editingEquipement) {
         // Modifier
-        await equipementAPI.modifier(editingEquipement.id, formData);
+        await equipementsAPI.modifier(editingEquipement.id, formData);
       } else {
         // Créer
-        await equipementAPI.creer(formData);
+        await equipementsAPI.creer(formData);
       }
       
       // Réinitialiser le formulaire
@@ -65,7 +65,7 @@ const GestionEquipementsPage = () => {
     }
     
     try {
-      await equipementAPI.supprimer(id);
+      await equipementsAPI.supprimer(id);
       chargerEquipements();
     } catch (err) {
       setErreur(err.response?.data?.message || 'Erreur lors de la suppression.');

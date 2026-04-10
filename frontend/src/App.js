@@ -34,6 +34,7 @@ import ListeEquipementsPage from './pages/responsable/ListeEquipementsPage';
 // Import Technicien page
 import MesEquipementsPage from './pages/technicien/MesEquipementsPage';
 import TechnicienMonitoringPage from './pages/technicien/MonitoringPage';
+import SeuilsPage from './pages/technicien/SeuilsPage';
 
 // Page 403 - Non autorise
 const NonAutorise = () => (
@@ -95,9 +96,10 @@ function App() {
             <Route path="dashboard"     element={<Dashboard titre="Mon Dashboard"               icone="📊" />} />
             <Route path="equipements"   element={<MesEquipementsPage />} />
             <Route path="monitoring"    element={<TechnicienMonitoringPage />} />
+            <Route path="seuils"       element={<SeuilsPage />} />
             <Route path="interventions" element={<Dashboard titre="Mes Interventions"           icone="🔧" />} />
             <Route path="verifications" element={<Dashboard titre="Verifications Quotidiennes"  icone="✅" />} />
-            <Route path="energie"       element={<Dashboard titre="Releves Energetiques"        icone="⚡" />} />
+            <Route path="energie"       element={<Dashboard titre="Releves energie"             icone="⚡" />} />
           </Route>
 
           {/* ── Routes Lecteur ───────────────────────────── */}

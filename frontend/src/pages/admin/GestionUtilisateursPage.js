@@ -61,9 +61,9 @@ const GestionUtilisateursPage = () => {
       if (editUser) {
         const data = { ...form };
         if (!data.mot_de_passe) delete data.mot_de_passe;
-        await usersAPI.modifier(editUser.id, data);
+        await usersAPI.update(editUser.id, data);
       } else {
-        await usersAPI.creer(form);
+        await usersAPI.create(form);
       }
       setModal(false);
       chargerUsers();
