@@ -28,7 +28,18 @@ const app  = express();
 const PORT = process.env.PORT || 5000;
 
 // ── Middlewares ───────────────────────────────────────────
-app.use(cors({ origin: '*' }));
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'cf-connecting-ip'],
+}));
+
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  next();
+});
+
 app.use(express.json());
 
 // ── Routes API ────────────────────────────────────────────
@@ -51,10 +62,24 @@ app.use((req, res) => {
 // ── Demarrage ─────────────────────────────────────────────
 app.listen(PORT, async () => {
   console.log(`🚀 Serveur demarre sur http://localhost:${PORT}`);
-
+  
   try {
     await db.query('SELECT 1');
     console.log('✅ PostgreSQL connecte - Base: eleonetech_db');
+    
+    // Check if required tables exist
+    const requiredTables = ['consommation_eau', 'consommation_electricite', 'production_photovoltaique', 'interventions'];
+    console.log('👤 Verification des tables requises...');
+    
+    for (const table of requiredTables) {
+      try {
+        const result = await db.query(`SELECT COUNT(*) as count FROM ${table}`);
+        console.log(`   ✓ ${table}: ${result.rows[0].count} enregistrements`);
+      } catch (err) {
+        console.log(`   ✗ ${table}: Manquante - ${err.message}`);
+      }
+    }
+    
     console.log('');
     console.log('👤 Comptes disponibles:');
     console.log('   admin@eleonetech.com        / Admin@2025  → Administrateur');

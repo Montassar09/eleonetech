@@ -300,10 +300,10 @@ const MonitoringPage = () => {
   );
 
   const tabs = [
-    { id: 'eau', label: '💧 Consommation Eau', icon: '💧' },
-    { id: 'electricite', label: '⚡ Consommation Électricité', icon: '⚡' },
-    { id: 'photovoltaique', label: '☀️ Production Photovoltaïque', icon: '☀️' },
-    { id: 'interventions', label: '🔧 Interventions', icon: '🔧' }
+    { id: 'eau', label: ' Consommation Eau', icon: '💧' },
+    { id: 'electricite', label: ' Consommation Électricité', icon: '⚡' },
+    { id: 'photovoltaique', label: ' Production Photovoltaïque', icon: '☀️' },
+    { id: 'interventions', label: ' Interventions', icon: '🔧' }
   ];
 
   return (

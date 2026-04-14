@@ -3,19 +3,114 @@
 // Gestion des seuils de consommation et alertes
 // ============================================================
 import React, { useState, useEffect } from 'react';
-import { monitoringAPI } from '../../api';
+import { monitoringAPI, usersAPI } from '../../api';
 
 const SeuilsPage = () => {
   const [seuils, setSeuils] = useState([]);
   const [alertes, setAlertes] = useState([]);
+  const [alertHistory, setAlertHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({});
+  const [currentUser, setCurrentUser] = useState(null);
+  const [commentaire, setCommentaire] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
+  // Get current user name from database using JWT token
   useEffect(() => {
-    loadData();
+    const getCurrentUser = async () => {
+      const token = localStorage.getItem('token');
+      let technicianName = 'Technicien';
+      
+      if (token) {
+        try {
+          const tokenPayload = JSON.parse(atob(token.split('.')[1]));
+          console.log('JWT token:', tokenPayload);
+          
+          // Get user ID from token
+          const userId = tokenPayload.id;
+          
+          if (userId) {
+            // Fetch user data from database
+            try {
+              const response = await usersAPI.getById(userId);
+              const userData = response.data;
+              console.log('User data from DB:', userData);
+              
+              if (userData.prenom || userData.nom) {
+                technicianName = `${userData.prenom || ''} ${userData.nom || ''}`.trim();
+              }
+            } catch (dbErr) {
+              console.error('Error fetching user from DB:', dbErr);
+            }
+          }
+          
+          console.log('Final technician name:', technicianName);
+        } catch (err) {
+          console.error('Error parsing token:', err);
+        }
+      }
+      
+      // Set current user with the name
+      setCurrentUser({ nom: technicianName, prenom: '' });
+      
+      loadData();
+    };
+    
+    getCurrentUser();
   }, []);
+
+  // Load alert history
+  const loadAlertHistory = async () => {
+    try {
+      const response = await monitoringAPI.getAlertHistory();
+      setAlertHistory(response.data);
+    } catch (err) {
+      console.error('Erreur chargement historique alertes:', err);
+    }
+  };
+
+  // Send manual alert with custom comment
+  const sendManualAlert = async () => {
+    if (!commentaire.trim()) {
+      setError('Veuillez ajouter un commentaire avant d\'envoyer l\'alerte');
+      return;
+    }
+    
+    if (alertes.length === 0) {
+      setError('Aucune alerte active à envoyer');
+      return;
+    }
+    
+    setSendingEmail(true);
+    setError('');
+    
+    try {
+      await monitoringAPI.sendAlertEmail({
+        email: 'montassarbenhassine44@gmail.com',
+        alerts: alertes,
+        timestamp: new Date().toISOString(),
+        technicianName: currentUserData.prenom && currentUserData.nom 
+          ? `${currentUserData.prenom} ${currentUserData.nom}` 
+          : currentUserData.nom || 'Technicien',
+        comment: commentaire.trim()
+      });
+      
+      console.log('Alerte manuelle envoyée avec succès');
+      setCommentaire(''); // Clear comment after sending
+      
+      // Optionally refresh alerts to show they've been sent
+      loadData();
+      
+    } catch (emailErr) {
+      console.error('Erreur envoi alerte manuelle:', emailErr);
+      setError('Erreur lors de l\'envoi de l\'alerte');
+    } finally {
+      setSendingEmail(false);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -26,28 +121,20 @@ const SeuilsPage = () => {
       ]);
       
       setSeuils(seuilsRes.data);
-      setAlertes(alertesRes.data);
       
-      // Send email alerts if there are active alerts
-      if (alertesRes.data && alertesRes.data.length > 0) {
-        console.log('Alertes détectées:', alertesRes.data.length, 'alertes');
-        console.log('Envoi email à montassarbenhassine44@gmail.com');
-        try {
-          await monitoringAPI.sendAlertEmail({
-            email: 'montassarbenhassine44@gmail.com',
-            alerts: alertesRes.data,
-            timestamp: new Date().toISOString(),
-            technicianName: 'Technicien Connecté',
-            comment: 'Alerte générée automatiquement par le système'
-          });
-          console.log('Email alerte envoyé avec succès');
-        } catch (emailErr) {
-          console.error('Erreur envoi email alerte:', emailErr);
-          // Don't show error to user, just log it
-        }
-      } else {
-        console.log('Aucune alerte active - pas envoi email');
+      // Get user data from alert response
+      const alertData = alertesRes.data;
+      let currentUserData = { nom: 'Technicien', prenom: '' };
+      
+      if (alertData.currentUser) {
+        console.log('User data from alert response:', alertData.currentUser);
+        currentUserData = alertData.currentUser;
       }
+      
+      setCurrentUser(currentUserData);
+      setAlertes(alertData.alertes || alertData || []); // Handle both response formats
+      
+      // Don't send automatic emails anymore - technician will send manually
       
       setLoading(false);
     } catch (err) {
@@ -141,9 +228,20 @@ const SeuilsPage = () => {
 
       {/* Alertes Actives */}
       <div className="bg-white rounded-lg shadow-md p-6">
-        <h2 className="text-lg font-semibold text-gray-800 mb-4">
-          Alertes de Consommation {alertes.length > 0 && `(${alertes.length})`}
-        </h2>
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-lg font-semibold text-gray-800">
+            Alertes de Consommation {alertes.length > 0 && `(${alertes.length})`}
+          </h2>
+          <button
+            onClick={() => {
+              setShowHistory(!showHistory);
+              if (!showHistory) loadAlertHistory();
+            }}
+            className="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors text-sm"
+          >
+            {showHistory ? 'Masquer l\'historique' : 'Voir l\'historique'}
+          </button>
+        </div>
 
         {alertes.length === 0 ? (
           <div className="text-center py-8 text-gray-500">
@@ -173,9 +271,98 @@ const SeuilsPage = () => {
                 </div>
               </div>
             ))}
+            
+            {/* Manual alert sending section */}
+            <div className="border rounded-lg p-4 bg-blue-50">
+              <h4 className="font-semibold mb-3 text-blue-800">Envoyer l'alerte</h4>
+              
+              <div className="mb-3">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Commentaire (obligatoire)
+                </label>
+                <textarea
+                  value={commentaire}
+                  onChange={(e) => setCommentaire(e.target.value)}
+                  placeholder="Ajoutez votre commentaire sur cette alerte..."
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  rows="3"
+                />
+              </div>
+              
+              {error && (
+                <div className="mb-3 p-2 bg-red-100 border border-red-400 text-red-700 rounded">
+                  {error}
+                </div>
+              )}
+              
+              <button
+                onClick={sendManualAlert}
+                disabled={sendingEmail || !commentaire.trim()}
+                className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+              >
+                {sendingEmail ? 'Envoi en cours...' : 'Envoyer l\'alerte par email'}
+              </button>
+              
+              <p className="text-xs text-gray-600 mt-2">
+                L'alerte sera envoyée à montassarbenhassine44@gmail.com avec votre nom et commentaire
+              </p>
+            </div>
           </div>
         )}
       </div>
+
+      {/* Alert History */}
+      {showHistory && (
+        <div className="bg-white rounded-lg shadow-md p-6 mt-6">
+          <h3 className="text-lg font-semibold text-gray-800 mb-4">Historique des Alertes</h3>
+          
+          {alertHistory.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              <p>Aucune alerte dans l'historique</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {alertHistory.map((alerte, index) => (
+                <div key={index} className={`border rounded-lg p-4 ${
+                  alerte.email_envoye ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'
+                }`}>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center mb-2">
+                        <span className="text-lg mr-2">
+                          {alerte.type_consommation === 'eau' ? 'Eau' : 'Électricité'}
+                        </span>
+                        <span className={`px-2 py-1 text-xs rounded ${
+                          alerte.email_envoye 
+                            ? 'bg-green-100 text-green-800' 
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {alerte.email_envoye ? 'Envoyée' : 'En attente'}
+                        </span>
+                      </div>
+                      <p className="text-sm mb-2">{alerte.message}</p>
+                      <div className="text-xs text-gray-600 space-y-1">
+                        <div>Date: {new Date(alerte.date_alerte).toLocaleDateString('fr-FR')}</div>
+                        <div>Dépassement: {Number(alerte.depassement).toFixed(2)} {alerte.type_consommation === 'eau' ? 'm³' : 'kWh'}</div>
+                        <div>Coût estimé: {Number(alerte.cout_estime).toFixed(2)} DT</div>
+                        {alerte.technicien_nom && (
+                          <div>Technicien: {alerte.technicien_nom}</div>
+                        )}
+                        {alerte.commentaire && (
+                          <div>Commentaire: {alerte.commentaire}</div>
+                        )}
+                        {alerte.email_envoye && (
+                          <div>Envoyée le: {new Date(alerte.date_email_envoye).toLocaleString('fr-FR')}</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Modal de modification des seuils */}
       {showModal && (

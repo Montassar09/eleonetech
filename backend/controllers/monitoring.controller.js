@@ -33,10 +33,18 @@ const getWaterConsumption = async (req, res) => {
       FROM consommation_eau 
       ORDER BY date_releve DESC
     `);
+    console.log('Water consumption data loaded:', data.rows.length, 'records');
     res.json(data.rows);
   } catch (err) {
     console.error('Erreur getWaterConsumption:', err);
-    res.status(500).json({ message: 'Erreur serveur.' });
+    
+    // Check if table doesn't exist
+    if (err.message.includes('does not exist') || err.message.includes('relation') || err.code === '42P01') {
+      console.log('consommation_eau table does not exist');
+      return res.json([]);
+    }
+    
+    res.status(500).json({ message: 'Erreur serveur: ' + err.message });
   }
 };
 
@@ -73,10 +81,18 @@ const getElectricityConsumption = async (req, res) => {
       FROM consommation_electricite 
       ORDER BY date_releve DESC
     `);
+    console.log('Electricity consumption data loaded:', data.rows.length, 'records');
     res.json(data.rows);
   } catch (err) {
     console.error('Erreur getElectricityConsumption:', err);
-    res.status(500).json({ message: 'Erreur serveur.' });
+    
+    // Check if table doesn't exist
+    if (err.message.includes('does not exist') || err.message.includes('relation') || err.code === '42P01') {
+      console.log('consommation_electricite table does not exist');
+      return res.json([]);
+    }
+    
+    res.status(500).json({ message: 'Erreur serveur: ' + err.message });
   }
 };
 
@@ -119,40 +135,92 @@ const getElectricityConsumptionStats = async (req, res) => {
 // ── Photovoltaic Production ───────────────────────────────
 const getPhotovoltaicProduction = async (req, res) => {
   try {
+    // Query based on your actual database structure
     const data = await db.query(`
       SELECT id, date, mois, puissance_installee_kwp, 
-      production_journaliere_kwh, production_cumulee_kwh, 
-      heures_equivalentes_h
+        production_journaliere_kwh as production_kwh, production_cumulee_kwh, 
+        heures_equivalentes_h, efficacite as efficacite
       FROM production_photovoltaique 
       ORDER BY date DESC
     `);
+    
+    console.log('Your photovoltaic data found:', data.rows.length, 'records');
     res.json(data.rows);
   } catch (err) {
     console.error('Erreur getPhotovoltaicProduction:', err);
-    res.status(500).json({ message: 'Erreur serveur.' });
+    
+    // If table doesn't exist, return empty array
+    if (err.message.includes('does not exist') || err.message.includes('relation') || err.code === '42P01') {
+      console.log('Photovoltaic table not found, returning empty data');
+      return res.json([]);
+    }
+    
+    res.status(500).json({ message: 'Erreur serveur: ' + err.message });
   }
 };
 
 const getPhotovoltaicProductionStats = async (req, res) => {
   try {
+    // Query based on your actual database structure
     const stats = await db.query(`
       SELECT 
         COUNT(*) as total_records,
         COUNT(production_journaliere_kwh) as records_with_data,
         COUNT(CASE WHEN production_journaliere_kwh IS NULL OR production_journaliere_kwh = 0 THEN 1 END) as records_without_data,
-        AVG(puissance_installee_kwp) as installed_power
+        AVG(puissance_installee_kwp) as installed_power,
+        SUM(production_journaliere_kwh) as total_production,
+        AVG(production_journaliere_kwh) as avg_production,
+        MAX(production_journaliere_kwh) as max_production,
+        MIN(production_journaliere_kwh) as min_production
       FROM production_photovoltaique
     `);
+    
     const result = stats.rows[0];
+    
+    // Calculate efficiency only if we have valid data
+    const totalProduction = parseFloat(result.total_production) || 0;
+    const installedPower = parseFloat(result.installed_power) || 0;
+    const efficiency = (installedPower > 0 && totalProduction > 0) 
+      ? (totalProduction / (installedPower * 365 * 5)) * 100 
+      : 0;
+    
+    console.log('Your photovoltaic stats calculated:', {
+      totalRecords: result.total_records,
+      totalProduction: totalProduction.toFixed(1),
+      efficiency: efficiency.toFixed(2)
+    });
+    
     res.json({
-      total_records: parseInt(result.total_records),
-      records_with_data: parseInt(result.records_with_data),
-      records_without_data: parseInt(result.records_without_data),
-      installed_power: parseFloat(result.installed_power).toFixed(1)
+      total_records: parseInt(result.total_records) || 0,
+      records_with_data: parseInt(result.records_with_data) || 0,
+      records_without_data: parseInt(result.records_without_data) || 0,
+      installed_power: installedPower.toFixed(1),
+      total_production: totalProduction.toFixed(1),
+      avg_production: parseFloat(result.avg_production).toFixed(1) || '0.0',
+      max_production: parseFloat(result.max_production).toFixed(1) || '0.0',
+      min_production: parseFloat(result.min_production).toFixed(1) || '0.0',
+      efficiency: efficiency.toFixed(2)
     });
   } catch (err) {
     console.error('Erreur getPhotovoltaicProductionStats:', err);
-    res.status(500).json({ message: 'Erreur serveur.' });
+    
+    // If table doesn't exist, return default stats
+    if (err.message.includes('does not exist') || err.message.includes('relation') || err.code === '42P01') {
+      console.log('Photovoltaic table does not exist, returning default stats');
+      return res.json({
+        total_records: 0,
+        records_with_data: 0,
+        records_without_data: 0,
+        installed_power: '0.0',
+        total_production: '0.0',
+        avg_production: '0.0',
+        max_production: '0.0',
+        min_production: '0.0',
+        efficiency: '0.00'
+      });
+    }
+    
+    res.status(500).json({ message: 'Erreur serveur: ' + err.message });
   }
 };
 
@@ -165,10 +233,18 @@ const getInterventions = async (req, res) => {
       FROM interventions 
       ORDER BY date_intervention DESC
     `);
+    console.log('Interventions data loaded:', data.rows.length, 'records');
     res.json(data.rows);
   } catch (err) {
     console.error('Erreur getInterventions:', err);
-    res.status(500).json({ message: 'Erreur serveur.' });
+    
+    // Check if table doesn't exist
+    if (err.message.includes('does not exist') || err.message.includes('relation') || err.code === '42P01') {
+      console.log('interventions table does not exist');
+      return res.json([]);
+    }
+    
+    res.status(500).json({ message: 'Erreur serveur: ' + err.message });
   }
 };
 

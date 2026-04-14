@@ -15,7 +15,7 @@ import ResetPasswordConfirmPage from './pages/auth/ResetPasswordConfirmPage';
 // Pages Admin
 import GestionUtilisateursPage from './pages/admin/GestionUtilisateursPage';
 import GestionEquipementsPage from './pages/admin/GestionEquipementsPage';
-import MonitoringPage           from './pages/admin/MonitoringPage';
+import AdminMonitoringPage from './pages/admin/AdminMonitoringPage';
 import AuditLogPage            from './pages/admin/AuditLogPage';
 
 // Page placeholder pour les modules des prochains sprints
@@ -35,6 +35,8 @@ import ListeEquipementsPage from './pages/responsable/ListeEquipementsPage';
 import MesEquipementsPage from './pages/technicien/MesEquipementsPage';
 import TechnicienMonitoringPage from './pages/technicien/MonitoringPage';
 import SeuilsPage from './pages/technicien/SeuilsPage';
+import ScanEauPage from './pages/technicien/ScanEauPage';
+import ScanElectricitePage from './pages/technicien/ScanElecPage';
 
 // Page 403 - Non autorise
 const NonAutorise = () => (
@@ -70,7 +72,7 @@ function App() {
           }>
             <Route path="utilisateurs" element={<GestionUtilisateursPage />} />
             <Route path="equipements" element={<GestionEquipementsPage />} />
-            <Route path="monitoring"   element={<MonitoringPage />} />
+            <Route path="monitoring"   element={<AdminMonitoringPage />} />
             <Route path="audit"        element={<AuditLogPage />} />
           </Route>
 
@@ -112,6 +114,17 @@ function App() {
           </Route>
 
           {/* ── Redirections ─────────────────────────────── */}
+          {/* ── Routes Scan QR ───────────────────────────────── */}
+<Route path="/scan/eau" element={
+  <PrivateRoute roles={['Technicien', 'Administrateur']}>
+    <ScanEauPage />
+  </PrivateRoute>
+} />
+<Route path="/scan/electricite" element={
+  <PrivateRoute roles={['Technicien', 'Administrateur']}>
+    <ScanElectricitePage />
+  </PrivateRoute>
+} />
           <Route path="/"  element={<Navigate to="/login" replace />} />
           <Route path="*"  element={<Navigate to="/login" replace />} />
 

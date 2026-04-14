@@ -2,7 +2,7 @@
 // PAGE LOGIN
 // ============================================================
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 // Redirection selon le role apres connexion
@@ -19,22 +19,25 @@ const LoginPage = () => {
   const [erreur, setErreur]   = useState('');
   const [loading, setLoading] = useState(false);
   const [showMdp, setShowMdp] = useState(false);
-  const { login }             = useAuth();
-  const navigate              = useNavigate();
+  const { login } = useAuth();
+  const navigate  = useNavigate();
+  const location  = useLocation();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErreur('');
-    setLoading(true);
-    try {
-      const user = await login(email, mdp);
-      navigate(DASHBOARDS[user.role] || '/login');
-    } catch (err) {
-      setErreur(err.response?.data?.message || 'Erreur de connexion.');
-    } finally {
-      setLoading(false);
-    }
-  };
+ const handleSubmit = async (e) => {
+  e.preventDefault();
+  setErreur('');
+  setLoading(true);
+  try {
+    const user = await login(email, mdp);
+    const params = new URLSearchParams(location.search);
+    const redirect = params.get('redirect');
+    navigate(redirect || DASHBOARDS[user.role] || '/login');
+  } catch (err) {
+    setErreur(err.response?.data?.message || 'Erreur de connexion.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-950 to-blue-700 flex items-center justify-center p-4">

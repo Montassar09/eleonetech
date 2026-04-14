@@ -9,13 +9,15 @@ const {
   getSeuils,
   updateSeuils,
   checkAlertes,
-  sendAlertEmail
+  sendAlertEmail,
+  getAlertHistory
 } = require('../controllers/seuils.controller');
 
 // ── Routes ───────────────────────────────────────
 router.get('/', verifierToken, getSeuils);
 router.put('/', verifierToken, updateSeuils);
 router.get('/alertes', verifierToken, checkAlertes);
+router.get('/history', verifierToken, getAlertHistory);
 router.post('/alert-email', verifierToken, sendAlertEmail);
 
 module.exports = router;

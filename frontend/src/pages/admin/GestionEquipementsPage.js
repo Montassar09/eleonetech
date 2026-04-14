@@ -40,10 +40,10 @@ const GestionEquipementsPage = () => {
     try {
       if (editingEquipement) {
         // Modifier
-        await equipementsAPI.modifier(editingEquipement.id, formData);
+        await equipementsAPI.update(editingEquipement.id, formData);
       } else {
         // Créer
-        await equipementsAPI.creer(formData);
+        await equipementsAPI.create(formData);
       }
       
       // Réinitialiser le formulaire
@@ -65,7 +65,7 @@ const GestionEquipementsPage = () => {
     }
     
     try {
-      await equipementsAPI.supprimer(id);
+      await equipementsAPI.delete(id);
       chargerEquipements();
     } catch (err) {
       setErreur(err.response?.data?.message || 'Erreur lors de la suppression.');

@@ -14,7 +14,7 @@ const PrivateRoute = ({ children, roles = [] }) => {
     </div>
   );
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={`/login?redirect=${window.location.pathname}`} replace />;
   if (roles.length > 0 && !roles.includes(user.role)) return <Navigate to="/non-autorise" replace />;
   return children;
 };

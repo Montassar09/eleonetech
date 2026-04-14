@@ -4,7 +4,11 @@
 // ============================================================
 import axios from 'axios';
 
-const api = axios.create({ baseURL: '/api' });
+const api = axios.create({ 
+  baseURL: window.location.hostname === 'localhost' 
+    ? '/api' 
+    : 'https://determining-jewellery-prefix-ambient.trycloudflare.com/api'
+});
 
 // Ajouter le token JWT automatiquement dans chaque requete
 api.interceptors.request.use((config) => {
@@ -86,6 +90,7 @@ export const monitoringAPI = {
   getSeuils:               ()              => api.get('/seuils'),
   updateSeuils:            (data)          => api.put('/seuils', data),
   checkAlertes:            ()              => api.get('/seuils/alertes'),
+  getAlertHistory:         ()              => api.get('/seuils/history'),
   sendAlertEmail:          (alertData)     => api.post('/seuils/alert-email', alertData),
 };
 
