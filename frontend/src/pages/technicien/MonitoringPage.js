@@ -1,442 +1,394 @@
 // ============================================================
-// MONITORING PAGE - TECHNICIEN
-// Gestion complète des données de monitoring avec CRUD
+// ADMIN MONITORING PAGE
+// Water, Electricity, Photovoltaic, and Interventions monitoring
 // ============================================================
 import React, { useState, useEffect } from 'react';
 import { monitoringAPI } from '../../api';
 
-const TechnicienMonitoringPage = () => {
+const MonitoringPage = () => {
   const [activeTab, setActiveTab] = useState('eau');
-  const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [data, setData] = useState([]);
+  const [stats, setStats] = useState({});
   const [showModal, setShowModal] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
-  const [formData, setFormData] = useState({});
-
-  const tabs = [
-    { id: 'eau', label: 'Consommation Eau', icon: '💧' },
-    { id: 'electricite', label: 'Consommation Électricité', icon: '⚡' },
-    { id: 'photovoltaique', label: 'Production Photovoltaïque', icon: '☀️' },
-    { id: 'interventions', label: 'Interventions', icon: '🔧' }
-  ];
+  const [editItem, setEditItem] = useState(null);
+  const [formData, setFormData] = useState({
+    date: '',
+    production_journaliere_kwh: '',
+    puissance_installee_kwp: '',
+  });
+  const [formError, setFormError] = useState('');
+  const [formLoading, setFormLoading] = useState(false);
 
   useEffect(() => {
-    loadData();
+    fetchData();
   }, [activeTab]);
 
-  const loadData = async () => {
+  // ── Photovoltaic CRUD handlers ────────────────────────────
+  const handleAddPhotovoltaic = () => {
+    setEditItem(null);
+    setFormData({ date: '', production_journaliere_kwh: '', puissance_installee_kwp: '' });
+    setFormError('');
+    setShowModal(true);
+  };
+
+  const handleEditPhotovoltaic = (item) => {
+    setEditItem(item);
+    setFormData({
+      date: item.date ? item.date.toString().slice(0, 10) : '',
+      production_journaliere_kwh: item.production_journaliere_kwh ?? '',
+      puissance_installee_kwp: item.puissance_installee_kwp ?? '',
+    });
+    setFormError('');
+    setShowModal(true);
+  };
+
+  const handleDeletePhotovoltaic = async (id) => {
+    if (!window.confirm('Confirmer la suppression de cet enregistrement ?')) return;
     try {
-      setLoading(true);
-      setError('');
-      let response;
+      await monitoringAPI.deletePhotovoltaicProduction(id);
+      fetchData();
+    } catch (err) {
+      alert('Erreur lors de la suppression: ' + err.message);
+    }
+  };
+
+  const handleFormSubmit = async () => {
+    setFormError('');
+    if (!formData.date || !formData.puissance_installee_kwp) {
+      setFormError('La date et la puissance installée sont obligatoires.');
+      return;
+    }
+    setFormLoading(true);
+    try {
+      if (editItem) {
+        await monitoringAPI.updatePhotovoltaicProduction(editItem.id, formData);
+      } else {
+        await monitoringAPI.addPhotovoltaicProduction(formData);
+      }
+      setShowModal(false);
+      fetchData();
+    } catch (err) {
+      setFormError('Erreur: ' + err.message);
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  // ── Fetch data ────────────────────────────────────────────
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      let dataResponse, statsResponse;
       
       switch (activeTab) {
         case 'eau':
-          response = await monitoringAPI.getWaterConsumption();
+          dataResponse = await monitoringAPI.getWaterConsumption();
+          statsResponse = await monitoringAPI.getWaterStats();
           break;
         case 'electricite':
-          response = await monitoringAPI.getElectricityConsumption();
+          dataResponse = await monitoringAPI.getElectricityConsumption();
+          statsResponse = await monitoringAPI.getElectricityStats();
           break;
         case 'photovoltaique':
-          response = await monitoringAPI.getPhotovoltaicProduction();
+          dataResponse = await monitoringAPI.getPhotovoltaicProduction();
+          statsResponse = await monitoringAPI.getPhotovoltaicStats();
+          console.log('Photovoltaic data received:', dataResponse.data?.length, 'records');
+          console.log('Sample data:', dataResponse.data?.slice(0, 3));
           break;
         case 'interventions':
-          response = await monitoringAPI.getInterventions();
+          dataResponse = await monitoringAPI.getInterventions();
+          statsResponse = await monitoringAPI.getInterventionsStats();
           break;
         default:
-          response = { data: [] };
+          return;
       }
       
-      setData(response.data || []);
-    } catch (err) {
-      setError('Erreur lors du chargement des données');
-      console.error(err);
+      setData(dataResponse.data || []);
+      setStats(statsResponse.data || {});
+    } catch (error) {
+      console.error('Error fetching monitoring data:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      setError('');
-      
-      const submitData = { ...formData };
-      
-      if (editingItem) {
-        // Update
-        await updateData(activeTab, editingItem.id, submitData);
-      } else {
-        // Create
-        await createData(activeTab, submitData);
-      }
-      
-      setShowModal(false);
-      setEditingItem(null);
-      setFormData({});
-      loadData();
-    } catch (err) {
-      setError('Erreur lors de la sauvegarde');
-      console.error(err);
-    }
-  };
-
-  const createData = async (type, data) => {
-    switch (type) {
-      case 'eau':
-        return await monitoringAPI.addWaterConsumption(data);
-      case 'electricite':
-        return await monitoringAPI.addElectricityConsumption(data);
-      case 'photovoltaique':
-        return await monitoringAPI.addPhotovoltaicProduction(data);
-      case 'interventions':
-        return await monitoringAPI.addIntervention(data);
-      default:
-        throw new Error('Type non supporté');
-    }
-  };
-
-  const updateData = async (type, id, data) => {
-    switch (type) {
-      case 'eau':
-        return await monitoringAPI.updateWaterConsumption(id, data);
-      case 'electricite':
-        return await monitoringAPI.updateElectricityConsumption(id, data);
-      case 'photovoltaique':
-        return await monitoringAPI.updatePhotovoltaicProduction(id, data);
-      case 'interventions':
-        return await monitoringAPI.updateIntervention(id, data);
-      default:
-        throw new Error('Type non supporté');
-    }
-  };
-
-  const deleteData = async (type, id) => {
-    if (!window.confirm('Êtes-vous sûr de vouloir supprimer cet enregistrement?')) {
-      return;
-    }
-    
-    try {
-      setError('');
-      
-      switch (type) {
-        case 'eau':
-          await monitoringAPI.deleteWaterConsumption(id);
-          break;
-        case 'electricite':
-          await monitoringAPI.deleteElectricityConsumption(id);
-          break;
-        case 'photovoltaique':
-          await monitoringAPI.deletePhotovoltaicProduction(id);
-          break;
-        case 'interventions':
-          await monitoringAPI.deleteIntervention(id);
-          break;
-        default:
-          throw new Error('Type non supporté');
-      }
-      
-      loadData();
-    } catch (err) {
-      setError('Erreur lors de la suppression');
-      console.error(err);
-    }
-  };
-
-  const openModal = (item = null) => {
-    setEditingItem(item);
-    setFormData(item || {});
-    setShowModal(true);
-  };
-
-  const renderForm = () => {
-    switch (activeTab) {
-      case 'eau':
-        return (
-          <>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Date de relevé</label>
-              <input
-                type="date"
-                required
-                value={formData.date_releve || ''}
-                onChange={(e) => setFormData({...formData, date_releve: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Compteur (m³)</label>
-              <input
-                type="number"
-                step="0.01"
-                required
-                value={formData.compteur || ''}
-                onChange={(e) => setFormData({...formData, compteur: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </>
-        );
-        
-      case 'electricite':
-        return (
-          <>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Date de relevé</label>
-              <input
-                type="date"
-                required
-                value={formData.date_releve || ''}
-                onChange={(e) => setFormData({...formData, date_releve: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Phase 1 (kWh)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={formData.phase1 || ''}
-                  onChange={(e) => setFormData({...formData, phase1: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Phase 2 (kWh)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={formData.phase2 || ''}
-                  onChange={(e) => setFormData({...formData, phase2: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Phase 3 (kWh)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={formData.phase3 || ''}
-                  onChange={(e) => setFormData({...formData, phase3: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-          </>
-        );
-        
-      case 'photovoltaique':
-        return (
-          <>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-              <input
-                type="date"
-                required
-                value={formData.date || ''}
-                onChange={(e) => setFormData({...formData, date: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Production journalière (kWh)</label>
-              <input
-                type="number"
-                step="0.01"
-                required
-                value={formData.production_journaliere_kwh || ''}
-                onChange={(e) => setFormData({...formData, production_journaliere_kwh: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </>
-        );
-        
-      case 'interventions':
-        return (
-          <>
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Date d'intervention</label>
-                <input
-                  type="date"
-                  required
-                  value={formData.date_intervention || ''}
-                  onChange={(e) => setFormData({...formData, date_intervention: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Type d'intervention</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.type_intervention || ''}
-                  onChange={(e) => setFormData({...formData, type_intervention: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-              <textarea
-                rows="3"
-                value={formData.description || ''}
-                onChange={(e) => setFormData({...formData, description: e.target.value})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-4 mb-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Technicien</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.technicien || ''}
-                  onChange={(e) => setFormData({...formData, technicien: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Statut</label>
-                <select
-                  required
-                  value={formData.statut || ''}
-                  onChange={(e) => setFormData({...formData, statut: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Sélectionner...</option>
-                  <option value="Planifié">Planifié</option>
-                  <option value="En cours">En cours</option>
-                  <option value="Terminé">Terminé</option>
-                  <option value="Annulé">Annulé</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Coût (dt)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={formData.cout || ''}
-                  onChange={(e) => setFormData({...formData, cout: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-          </>
-        );
-        
-      default:
-        return null;
-    }
-  };
-
-  const renderTable = () => {
-    const columns = getColumns();
-    
-    return (
-      <div className="overflow-x-auto">
-        <table className="min-w-full bg-white border border-gray-200 rounded-lg">
-          <thead className="bg-gray-50">
-            <tr>
-              {columns.map((col, index) => (
-                <th key={index} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  {col.header}
-                </th>
-              ))}
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200">
-            {data.map((item, index) => (
-              <tr key={index} className="hover:bg-gray-50">
-                {columns.map((col, colIndex) => (
-                  <td key={colIndex} className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {col.accessor(item)}
-                  </td>
-                ))}
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                  <button
-                    onClick={() => openModal(item)}
-                    className="text-blue-600 hover:text-blue-900 mr-3"
-                  >
-                    Modifier
-                  </button>
-                  <button
-                    onClick={() => deleteData(activeTab, item.id)}
-                    className="text-red-600 hover:text-red-900"
-                  >
-                    Supprimer
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+  const renderWaterTab = () => (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Total des relevés</h3>
+          <p className="text-2xl font-bold text-blue-600">{stats.total_readings || 0}</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Consommation totale</h3>
+          <p className="text-2xl font-bold text-green-600">{stats.total_consumption || 0} m³</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Période</h3>
+          <p className="text-sm text-gray-900">
+            {stats.first_reading && stats.last_reading 
+              ? `${new Date(stats.first_reading).toLocaleDateString('fr-FR')} - ${new Date(stats.last_reading).toLocaleDateString('fr-FR')}`
+              : 'N/A'
+            }
+          </p>
+        </div>
       </div>
-    );
-  };
 
-  const getColumns = () => {
-    switch (activeTab) {
-      case 'eau':
-        return [
-          { header: 'Date', accessor: (item) => new Date(item.date_releve).toLocaleDateString('fr-FR') },
-          { header: 'Compteur (m³)', accessor: (item) => item.compteur },
-          { header: 'Consommation Jour', accessor: (item) => `${item.consommation_jour} m³` },
-          { header: 'Coût Total (dt)', accessor: (item) => item.cout_total }
-        ];
-        
-      case 'electricite':
-        return [
-          { header: 'Date', accessor: (item) => new Date(item.date_releve).toLocaleDateString('fr-FR') },
-          { header: 'Phase 1', accessor: (item) => `${item.phase1} kWh` },
-          { header: 'Phase 2', accessor: (item) => `${item.phase2} kWh` },
-          { header: 'Phase 3', accessor: (item) => `${item.phase3} kWh` },
-          { header: 'Consommation Jour', accessor: (item) => `${item.consommation_jour} kWh` },
-          { header: 'Coût Total (dt)', accessor: (item) => item.cout_total }
-        ];
-        
-      case 'photovoltaique':
-        return [
-          { header: 'Date', accessor: (item) => new Date(item.date).toLocaleDateString('fr-FR') },
-          { header: 'Production (kWh)', accessor: (item) => item.production_journaliere_kwh },
-          { header: 'Puissance (kWp)', accessor: (item) => item.puissance_installee_kwp }
-        ];
-        
-      case 'interventions':
-        return [
-          { header: 'Date', accessor: (item) => new Date(item.date_intervention).toLocaleDateString('fr-FR') },
-          { header: 'Type', accessor: (item) => item.type_intervention },
-          { header: 'Technicien', accessor: (item) => item.technicien },
-          { header: 'Statut', accessor: (item) => item.statut },
-          { header: 'Coût', accessor: (item) => item.cout || 0 }
-        ];
-        
-      default:
-        return [];
-    }
-  };
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200">
+          <h3 className="text-lg font-medium text-gray-900">Relevés de consommation d'eau</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Compteur</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Consommation Journalière</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {data.map((item, index) => (
+                <tr key={index} className="hover:bg-gray-50">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {new Date(item.date_releve).toLocaleDateString('fr-FR')}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.compteur} m³
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.consommation_journaliere > 0 ? `${item.consommation_journaliere} m³` : '-'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderElectricityTab = () => (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Total des relevés</h3>
+          <p className="text-2xl font-bold text-blue-600">{stats.total_readings || 0}</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Consommation moyenne</h3>
+          <p className="text-2xl font-bold text-yellow-600">{Math.round(stats.avg_consumption || 0)} kWh</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Période</h3>
+          <p className="text-sm text-gray-900">
+            {stats.first_reading && stats.last_reading 
+              ? `${new Date(stats.first_reading).toLocaleDateString('fr-FR')} - ${new Date(stats.last_reading).toLocaleDateString('fr-FR')}`
+              : 'N/A'
+            }
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200">
+          <h3 className="text-lg font-medium text-gray-900">Relevés de consommation électrique</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phase 1</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phase 2</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phase 3</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {data.map((item) => (
+                <tr key={item.id}>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {new Date(item.date_releve).toLocaleDateString('fr-FR')}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.phase1}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.phase2}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.phase3}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    {item.total}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderPhotovoltaicTab = () => (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Total des enregistrements</h3>
+          <p className="text-2xl font-bold text-blue-600">{stats.total_records || 0}</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Production totale</h3>
+          <p className="text-2xl font-bold text-green-600">{stats.total_production || 0} kWh</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Production moyenne/jour</h3>
+          <p className="text-2xl font-bold text-yellow-600">{stats.avg_production || 0} kWh</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Puissance installée</h3>
+          <p className="text-2xl font-bold text-purple-600">{stats.installed_power || 0} kWp</p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+          <h3 className="text-lg font-medium text-gray-900">Production photovoltaïque</h3>
+          <button
+            onClick={handleAddPhotovoltaic}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700"
+          >
+            Ajouter un enregistrement
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Puissance (kWp)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Production journalière (kWh)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Production cumulée (kWh)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Heures équivalentes (h)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {data.map((item) => (
+                <tr key={item.id} className="hover:bg-gray-50">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {new Date(item.date).toLocaleDateString('fr-FR')}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.puissance_installee_kwp !== null ? item.puissance_installee_kwp : '-'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.production_journaliere_kwh !== null ? item.production_journaliere_kwh : '-'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.production_cumulee_kwh !== null ? item.production_cumulee_kwh : '-'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.heures_equivalentes_h !== null ? item.heures_equivalentes_h : '-'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    <button
+                      onClick={() => handleEditPhotovoltaic(item)}
+                      className="text-blue-600 hover:text-blue-800 font-medium mr-3"
+                    >
+                      Modifier
+                    </button>
+                    <button
+                      onClick={() => handleDeletePhotovoltaic(item.id)}
+                      className="text-red-600 hover:text-red-800 font-medium"
+                    >
+                      Supprimer
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderInterventionsTab = () => (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Total des interventions</h3>
+          <p className="text-2xl font-bold text-blue-600">{stats.total_interventions || 0}</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Pannes uniques</h3>
+          <p className="text-2xl font-bold text-orange-600">{stats.unique_pannes || 0}</p>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow">
+          <h3 className="text-sm font-medium text-gray-500">Quantité totale</h3>
+          <p className="text-2xl font-bold text-green-600">{stats.total_quantity || 0}</p>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-200">
+          <h3 className="text-lg font-medium text-gray-900">Liste des interventions</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID Panne</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID PRC</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantité</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {data.map((item) => (
+                <tr key={item.id}>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.id}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.panne_id}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.prc_id}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.quantite}
+                  </td>
+                  <td className="px-6 py-4 text-sm text-gray-900">
+                    {item.panne_description || '-'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  const tabs = [
+    { id: 'eau', label: ' Consommation Eau', icon: '💧' },
+    { id: 'electricite', label: ' Consommation Électricité', icon: '⚡' },
+    { id: 'photovoltaique', label: ' Production Photovoltaïque', icon: '☀️' },
+    { id: 'interventions', label: ' Interventions', icon: '🔧' }
+  ];
 
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">Monitoring</h1>
-        <p className="text-gray-600 mt-1">Gérez les données de monitoring</p>
+        <h1 className="text-2xl font-bold text-gray-900">Monitoring des Systèmes</h1>
+        <p className="text-gray-600 mt-1">Surveillance des consommations et des interventions</p>
       </div>
-
-      {error && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-          {error}
-        </div>
-      )}
 
       {/* Tabs */}
       <div className="border-b border-gray-200 mb-6">
@@ -458,56 +410,83 @@ const TechnicienMonitoringPage = () => {
         </nav>
       </div>
 
-      {/* Actions */}
-      <div className="mb-4 flex justify-between items-center">
-        <button
-          onClick={() => openModal()}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
-        >
-          Ajouter un enregistrement
-        </button>
-      </div>
-
-      {/* Table */}
+      {/* Content */}
       {loading ? (
-        <div className="text-center py-8">
-          <div className="text-gray-500">Chargement...</div>
-        </div>
-      ) : data.length === 0 ? (
-        <div className="text-center py-8">
-          <div className="text-gray-500">Aucune donnée disponible</div>
+        <div className="flex items-center justify-center py-12">
+          <div className="text-gray-500">Chargement des données...</div>
         </div>
       ) : (
-        renderTable()
+        <>
+          {activeTab === 'eau' && renderWaterTab()}
+          {activeTab === 'electricite' && renderElectricityTab()}
+          {activeTab === 'photovoltaique' && renderPhotovoltaicTab()}
+          {activeTab === 'interventions' && renderInterventionsTab()}
+        </>
       )}
 
-      {/* Modal */}
+      {/* Modal Ajouter / Modifier Photovoltaïque */}
       {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md">
-            <h2 className="text-lg font-semibold mb-4">
-              {editingItem ? 'Modifier' : 'Ajouter'} un enregistrement
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+            <h2 className="text-lg font-semibold text-gray-800 mb-4">
+              {editItem ? 'Modifier l\'enregistrement' : 'Ajouter un enregistrement'}
             </h2>
-            
-            <form onSubmit={handleSubmit}>
-              {renderForm()}
-              
-              <div className="flex justify-end space-x-3 mt-6">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                >
-                  {editingItem ? 'Mettre à jour' : 'Ajouter'}
-                </button>
+
+            {formError && (
+              <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                {formError}
               </div>
-            </form>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Date *</label>
+                <input
+                  type="date"
+                  value={formData.date}
+                  onChange={e => setFormData({ ...formData, date: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Puissance installée (kWp) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={formData.puissance_installee_kwp}
+                  onChange={e => setFormData({ ...formData, puissance_installee_kwp: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="ex: 322.00"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Production journalière (kWh)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={formData.production_journaliere_kwh}
+                  onChange={e => setFormData({ ...formData, production_journaliere_kwh: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="ex: 850.00"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setShowModal(false)}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleFormSubmit}
+                disabled={formLoading}
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                {formLoading ? 'Enregistrement...' : editItem ? 'Modifier' : 'Ajouter'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -515,4 +494,4 @@ const TechnicienMonitoringPage = () => {
   );
 };
 
-export default TechnicienMonitoringPage;
+export default MonitoringPage;

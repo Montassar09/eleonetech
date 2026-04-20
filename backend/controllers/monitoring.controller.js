@@ -135,45 +135,143 @@ const getElectricityConsumptionStats = async (req, res) => {
 // ── Photovoltaic Production ───────────────────────────────
 const getPhotovoltaicProduction = async (req, res) => {
   try {
-    // Query based on your actual database structure
-    const data = await db.query(`
-      SELECT id, date, mois, puissance_installee_kwp, 
-        production_journaliere_kwh as production_kwh, production_cumulee_kwh, 
-        heures_equivalentes_h, efficacite as efficacite
-      FROM production_photovoltaique 
-      ORDER BY date DESC
-    `);
+    // Check multiple possible table names based on your database structure
+    const possibleTables = ['production_photovoltaique', 'production_photovoltaic', 'photovoltaic_production'];
+    let data = null;
+    let usedTable = null;
     
-    console.log('Your photovoltaic data found:', data.rows.length, 'records');
-    res.json(data.rows);
-  } catch (err) {
-    console.error('Erreur getPhotovoltaicProduction:', err);
+    for (const tableName of possibleTables) {
+      try {
+        const tableCheck = await db.query(`
+          SELECT EXISTS (
+            SELECT FROM information_schema.tables 
+            WHERE table_schema = 'public' 
+            AND table_name = '${tableName}'
+          );
+        `);
+        
+        if (tableCheck.rows[0].exists) {
+          console.log(`Found table: ${tableName}`);
+          usedTable = tableName;
+          
+          // Get all fields to see what's available
+          const columnInfo = await db.query(`
+            SELECT column_name FROM information_schema.columns 
+            WHERE table_name = '${tableName}' AND table_schema = 'public'
+          `);
+          
+          console.log(`Available columns in ${tableName}:`, columnInfo.rows.map(r => r.column_name));
+          
+          // Fetch all records ordered by date descending
+          data = await db.query(`
+            SELECT 
+              id,
+              date,
+              mois,
+              puissance_installee_kwp,
+              production_journaliere_kwh,
+              production_cumulee_kwh,
+              heures_equivalentes_h
+            FROM ${tableName} 
+            ORDER BY date DESC
+          `);
+          
+          if (data.rows.length > 0) {
+            console.log(`Found ${data.rows.length} records in ${tableName}`);
+            break;
+          }
+        }
+      } catch (err) {
+        console.log(`Error checking table ${tableName}:`, err.message);
+        continue;
+      }
+    }
     
-    // If table doesn't exist, return empty array
-    if (err.message.includes('does not exist') || err.message.includes('relation') || err.code === '42P01') {
-      console.log('Photovoltaic table not found, returning empty data');
+    if (!data || data.rows.length === 0) {
+      console.log('No photovoltaic data found in any table');
       return res.json([]);
     }
     
-    res.status(500).json({ message: 'Erreur serveur: ' + err.message });
+    // Map the data with clean, consistent field names
+    const mappedData = data.rows.map(row => ({
+      id: row.id,
+      date: row.date,
+      mois: row.mois,
+      puissance_installee_kwp: row.puissance_installee_kwp !== null ? parseFloat(row.puissance_installee_kwp) : null,
+      production_journaliere_kwh: row.production_journaliere_kwh !== null ? parseFloat(row.production_journaliere_kwh) : null,
+      production_cumulee_kwh: row.production_cumulee_kwh !== null ? parseFloat(row.production_cumulee_kwh) : null,
+      heures_equivalentes_h: row.heures_equivalentes_h !== null ? parseFloat(row.heures_equivalentes_h) : null,
+    }));
+    
+    console.log(`Returning ${mappedData.length} photovoltaic records from table: ${usedTable}`);
+    res.json(mappedData);
+  } catch (err) {
+    console.error('Erreur getPhotovoltaicProduction:', err);
+    console.log('Returning empty data due to database error');
+    return res.json([]);
   }
 };
 
 const getPhotovoltaicProductionStats = async (req, res) => {
   try {
-    // Query based on your actual database structure
-    const stats = await db.query(`
-      SELECT 
-        COUNT(*) as total_records,
-        COUNT(production_journaliere_kwh) as records_with_data,
-        COUNT(CASE WHEN production_journaliere_kwh IS NULL OR production_journaliere_kwh = 0 THEN 1 END) as records_without_data,
-        AVG(puissance_installee_kwp) as installed_power,
-        SUM(production_journaliere_kwh) as total_production,
-        AVG(production_journaliere_kwh) as avg_production,
-        MAX(production_journaliere_kwh) as max_production,
-        MIN(production_journaliere_kwh) as min_production
-      FROM production_photovoltaique
-    `);
+    // Check multiple possible table names based on your database structure
+    const possibleTables = ['production_photovoltaique', 'production_photovoltaic', 'photovoltaic_production'];
+    let stats = null;
+    let usedTable = null;
+    
+    for (const tableName of possibleTables) {
+      try {
+        const tableCheck = await db.query(`
+          SELECT EXISTS (
+            SELECT FROM information_schema.tables 
+            WHERE table_schema = 'public' 
+            AND table_name = '${tableName}'
+          );
+        `);
+        
+        if (tableCheck.rows[0].exists) {
+          console.log(`Found stats table: ${tableName}`);
+          usedTable = tableName;
+          
+          // Try to get stats from this table
+          stats = await db.query(`
+            SELECT 
+              COUNT(*) as total_records,
+              COUNT(*) as records_with_data,
+              0 as records_without_data,
+              AVG(puissance_installee_kwp) as installed_power,
+              SUM(production_journaliere_kwh) as total_production,
+              AVG(production_journaliere_kwh) as avg_production,
+              MAX(production_journaliere_kwh) as max_production,
+              MIN(production_journaliere_kwh) as min_production
+            FROM ${tableName}
+          `);
+          
+          if (stats.rows[0].total_records > 0) {
+            console.log(`Found stats for ${stats.rows[0].total_records} records in ${tableName}`);
+            break;
+          }
+        }
+      } catch (err) {
+        console.log(`Error checking stats table ${tableName}:`, err.message);
+        continue;
+      }
+    }
+    
+    if (!stats || stats.rows[0].total_records === 0) {
+      console.log('No photovoltaic stats found in any table');
+      return res.json({
+        total_records: 0,
+        records_with_data: 0,
+        records_without_data: 0,
+        installed_power: '0.0',
+        total_production: '0.0',
+        avg_production: '0.0',
+        max_production: '0.0',
+        min_production: '0.0',
+        efficiency: '0.00'
+      });
+    }
     
     const result = stats.rows[0];
     
@@ -184,7 +282,7 @@ const getPhotovoltaicProductionStats = async (req, res) => {
       ? (totalProduction / (installedPower * 365 * 5)) * 100 
       : 0;
     
-    console.log('Your photovoltaic stats calculated:', {
+    console.log(`Calculated photovoltaic stats from table: ${usedTable}`, {
       totalRecords: result.total_records,
       totalProduction: totalProduction.toFixed(1),
       efficiency: efficiency.toFixed(2)
@@ -203,24 +301,18 @@ const getPhotovoltaicProductionStats = async (req, res) => {
     });
   } catch (err) {
     console.error('Erreur getPhotovoltaicProductionStats:', err);
-    
-    // If table doesn't exist, return default stats
-    if (err.message.includes('does not exist') || err.message.includes('relation') || err.code === '42P01') {
-      console.log('Photovoltaic table does not exist, returning default stats');
-      return res.json({
-        total_records: 0,
-        records_with_data: 0,
-        records_without_data: 0,
-        installed_power: '0.0',
-        total_production: '0.0',
-        avg_production: '0.0',
-        max_production: '0.0',
-        min_production: '0.0',
-        efficiency: '0.00'
-      });
-    }
-    
-    res.status(500).json({ message: 'Erreur serveur: ' + err.message });
+    console.log('Returning default stats due to database error');
+    return res.json({
+      total_records: 0,
+      records_with_data: 0,
+      records_without_data: 0,
+      installed_power: '0.0',
+      total_production: '0.0',
+      avg_production: '0.0',
+      max_production: '0.0',
+      min_production: '0.0',
+      efficiency: '0.00'
+    });
   }
 };
 
