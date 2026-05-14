@@ -1,0 +1,26 @@
+﻿id,equipement,code_prc,designation,cout_tnd,created_at
+1,Fer à souder,00000587,Elément chauffant wsp80,250.0,2026-05-06 13:26:57
+2,Fer à souder,00000588,Fourreau wsp80,15.86,2026-05-06 13:26:57
+3,Fer à souder,00000843,Bras wsp80,480.0,2026-05-06 13:26:57
+4,Fer à souder,00001084,bras wxp120,507.29,2026-05-06 13:26:57
+5,Fer à souder,00001330,filtre aspirateurs fer à souder,29.0,2026-05-06 13:26:57
+6,Fer à souder,00001901,Bras de Soudure ERSA/24V 150W,560.54,2026-05-06 13:26:57
+7,Compresseurs,00001958,purgeur temporisé,360.0,2026-05-06 13:26:57
+8,Compresseurs,00001080,Filtre à air ceccato,71.67,2026-05-06 13:26:57
+9,Compresseurs,00001081,Filtre à huile ceccato,86.5,2026-05-06 13:26:57
+10,Compresseurs,00001124,Filtre séparateur ceccato,478.4,2026-05-06 13:26:57
+11,Compresseurs,00001125,Panneau filtrant CECCATO,81.88,2026-05-06 13:26:57
+12,Compresseurs,00002372,BLOC VIS COMPRESSEUR,1116.0,2026-05-06 13:26:57
+13,Compresseurs,00002510,KIT ENTRETIEN COMPRESSEUR,787.6,2026-05-06 13:26:57
+14,Compresseurs,00001220,huile compresseurs 20L,720.0,2026-05-06 13:26:57
+15,ROOFTOP,00000935,Moteur Ventilateur 50GH,2439.0,2026-05-06 13:26:57
+16,ROOFTOP,00001045,Compresseur 50GH,9000.0,2026-05-06 13:26:57
+17,ROOFTOP,00001047,FEREON R407C,40.8,2026-05-06 13:26:57
+18,ROOFTOP,00002645,CONTACTEUR 220V ROOFTOP,162.0,2026-05-06 13:26:57
+19,ROOFTOP,00001385,Roullement-ROOFTOP,63.0,2026-05-06 13:26:57
+20,ROOFTOP,00002418,VENTILLATEUR TURBINE ROOFTOP,1080.0,2026-05-06 13:26:57
+21,ROOFTOP,00002419,Roulement Rooftop,216.0,2026-05-06 13:26:57
+22,Manutention,00001040,Roue Motrice Gerbeur,420.0,2026-05-06 13:26:57
+23,Manutention,00001041,Roue d'appuie Gerbeur,386.0,2026-05-06 13:26:57
+24,Manutention,00001122,Interrupteur Electronique Gerbeur,74.86,2026-05-06 13:26:57
+25,Manutention,00000999,Moteur monte rideau,533.59,2026-05-06 13:26:57

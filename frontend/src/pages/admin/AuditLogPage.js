@@ -94,7 +94,7 @@ const AuditLogPage = () => {
               ) : filtres.map((log) => (
                 <tr key={log.id} className="hover:bg-gray-50 transition">
                   <td className="px-5 py-3 text-gray-500 text-xs whitespace-nowrap">
-                    {new Date(log.created_at).toLocaleString('fr-FR')}
+                    {log.timestamp ? new Date(log.timestamp).toLocaleString('fr-FR') : '—'}
                   </td>
                   <td className="px-5 py-3">
                     <div className="font-medium text-gray-900">{log.prenom} {log.nom}</div>

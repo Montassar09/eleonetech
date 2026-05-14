@@ -99,32 +99,20 @@ const getElectricityConsumption = async (req, res) => {
 const getElectricityConsumptionStats = async (req, res) => {
   try {
     const stats = await db.query(`
-      SELECT 
+      SELECT
         COUNT(*) as total_readings,
         MIN(date_releve) as first_reading,
-        MAX(date_releve) as last_reading
+        MAX(date_releve) as last_reading,
+        AVG(consommation_jour) FILTER (WHERE consommation_jour IS NOT NULL AND consommation_jour > 0) as avg_consumption
       FROM consommation_electricite
     `);
-    
-    // Calculate average consumption separately
-    const consumptionData = await db.query(`
-      SELECT 
-        consommation_jour - LAG(consommation_jour, 1, consommation_jour) OVER (ORDER BY date_releve) as daily_consumption
-      FROM consommation_electricite
-      ORDER BY date_releve
-    `);
-    
-    const validConsumptions = consumptionData.rows.filter(row => row.daily_consumption !== null);
-    const avgConsumption = validConsumptions.length > 0 
-      ? validConsumptions.reduce((sum, row) => sum + parseFloat(row.daily_consumption), 0) / validConsumptions.length
-      : 0;
-    
+
     const result = stats.rows[0];
     res.json({
       total_readings: parseInt(result.total_readings),
       first_reading: result.first_reading,
       last_reading: result.last_reading,
-      avg_consumption: avgConsumption
+      avg_consumption: parseFloat(result.avg_consumption) || 0
     });
   } catch (err) {
     console.error('Erreur getElectricityConsumptionStats:', err);

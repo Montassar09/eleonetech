@@ -102,8 +102,9 @@ const AdminMonitoringPage = () => {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Compteur</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Consommation Journalière</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Compteur (m³)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Consommation Journalière (m³)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Coût Total (DT)</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -113,10 +114,13 @@ const AdminMonitoringPage = () => {
                     {new Date(item.date_releve).toLocaleDateString('fr-FR')}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {item.compteur} m³
+                    {item.compteur}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {item.consommation_journaliere > 0 ? `${item.consommation_journaliere} m³` : '-'}
+                    {item.consommation_journaliere > 0 ? item.consommation_journaliere : '-'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-green-700 font-medium">
+                    {item.cout_total != null ? Number(item.cout_total).toLocaleString('fr-FR', { minimumFractionDigits: 3 }) : '—'}
                   </td>
                 </tr>
               ))}
@@ -141,7 +145,7 @@ const AdminMonitoringPage = () => {
         <div className="bg-white p-6 rounded-lg shadow">
           <h3 className="text-sm font-medium text-gray-500">Période</h3>
           <p className="text-sm text-gray-900">
-            {stats.first_reading && stats.last_reading 
+            {stats.first_reading && stats.last_reading
               ? `${new Date(stats.first_reading).toLocaleDateString('fr-FR')} - ${new Date(stats.last_reading).toLocaleDateString('fr-FR')}`
               : 'N/A'
             }
@@ -161,26 +165,30 @@ const AdminMonitoringPage = () => {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phase 1</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phase 2</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phase 3</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Conso. Jour (kWh)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Coût Total (DT)</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {data.map((item, index) => (
-                <tr key={index} className="hover:bg-gray-50">
+              {data.map((item) => (
+                <tr key={item.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {new Date(item.date_releve).toLocaleDateString('fr-FR')}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {item.phase1 || '-'}
+                    {item.phase1 != null ? item.phase1 : '-'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {item.phase2 || '-'}
+                    {item.phase2 != null ? item.phase2 : '-'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {item.phase3 || '-'}
+                    {item.phase3 != null ? item.phase3 : '-'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    {item.total || '-'}
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-blue-700 font-medium">
+                    {item.consommation_jour != null ? Number(item.consommation_jour).toLocaleString('fr-FR') : '—'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-green-700 font-medium">
+                    {item.cout_total != null ? Number(item.cout_total).toLocaleString('fr-FR', { minimumFractionDigits: 3 }) : '—'}
                   </td>
                 </tr>
               ))}
@@ -195,20 +203,20 @@ const AdminMonitoringPage = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-sm font-medium text-gray-500">Total des relevés</h3>
-          <p className="text-2xl font-bold text-blue-600">{stats.total_readings || 0}</p>
+          <h3 className="text-sm font-medium text-gray-500">Total des enregistrements</h3>
+          <p className="text-2xl font-bold text-blue-600">{stats.total_records || 0}</p>
         </div>
         <div className="bg-white p-6 rounded-lg shadow">
           <h3 className="text-sm font-medium text-gray-500">Production totale</h3>
           <p className="text-2xl font-bold text-green-600">{stats.total_production || 0} kWh</p>
         </div>
         <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-sm font-medium text-gray-500">Production moyenne</h3>
-          <p className="text-2xl font-bold text-yellow-600">{Math.round(stats.avg_production || 0)} kWh</p>
+          <h3 className="text-sm font-medium text-gray-500">Production moyenne/jour</h3>
+          <p className="text-2xl font-bold text-yellow-600">{stats.avg_production || 0} kWh</p>
         </div>
         <div className="bg-white p-6 rounded-lg shadow">
-          <h3 className="text-sm font-medium text-gray-500">Efficacité</h3>
-          <p className="text-2xl font-bold text-purple-600">{Math.round(stats.efficiency || 0)}%</p>
+          <h3 className="text-sm font-medium text-gray-500">Puissance installée</h3>
+          <p className="text-2xl font-bold text-purple-600">{stats.installed_power || 0} kWp</p>
         </div>
       </div>
 
@@ -221,31 +229,29 @@ const AdminMonitoringPage = () => {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Production (kWh)</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Efficacité (%)</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Puissance (kWp)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Production journalière (kWh)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Production cumulée (kWh)</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Heures équivalentes (h)</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {data.map((item, index) => (
-                <tr key={index} className="hover:bg-gray-50">
+              {data.map((item) => (
+                <tr key={item.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {new Date(item.date || item.date_production).toLocaleDateString('fr-FR')}
+                    {new Date(item.date).toLocaleDateString('fr-FR')}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {item.production_kwh} kWh
+                    {item.puissance_installee_kwp != null ? item.puissance_installee_kwp : '-'}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {item.efficacite}%
+                    {item.production_journaliere_kwh != null ? item.production_journaliere_kwh : '-'}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <span className={`px-2 py-1 text-xs rounded ${
-                      item.status === 'actif' 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
-                    }`}>
-                      {item.status}
-                    </span>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.production_cumulee_kwh != null ? item.production_cumulee_kwh : '-'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {item.heures_equivalentes_h != null ? item.heures_equivalentes_h : '-'}
                   </td>
                 </tr>
               ))}

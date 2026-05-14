@@ -178,7 +178,7 @@ const GestionUtilisateursPage = () => {
                     </span>
                   </td>
                   <td className="px-5 py-3 text-gray-500 text-xs">
-                    {new Date(u.created_at).toLocaleDateString('fr-FR')}
+                    {u.date_creation ? new Date(u.date_creation).toLocaleDateString('fr-FR') : '—'}
                   </td>
                   <td className="px-5 py-3 text-right">
                     <div className="flex items-center justify-end gap-1">

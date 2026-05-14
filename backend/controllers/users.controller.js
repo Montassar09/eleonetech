@@ -23,7 +23,7 @@ const logAction = async (idUser, action, tableCible = null, ip = null) => {
 const getUtilisateurs = async (req, res) => {
   try {
     const rows = await db.query(
-      'SELECT id, nom, email, role, est_actif, date_creation FROM utilisateurs ORDER BY date_creation DESC'
+      'SELECT id, nom, prenom, email, role, est_actif, date_creation FROM utilisateurs ORDER BY date_creation DESC'
     );
     res.json(rows.rows);
   } catch (err) {
